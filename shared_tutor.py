@@ -1,4 +1,4 @@
-"""Share one Gemma model across terminal clients."""
+"""Share one model across terminal clients."""
 
 import json
 import socket
@@ -96,8 +96,11 @@ class TutorServer(ThreadingHTTPServer):
         self.batcher = None
         super().__init__((address, port), TutorHandler)
         try:
-            tutor.load()
-            self.batcher = BatchGenerator(*tutor.model, max_batch_size=max_batch_size, batch_wait=batch_wait)
+            model = tutor.load()
+            self.batcher = BatchGenerator(
+                model.generate_batch, max_batch_size=max_batch_size if model.supports_batching else 1,
+                batch_wait=batch_wait,
+            )
         except BaseException:
             self.server_close()
             raise
@@ -121,8 +124,12 @@ class TutorServer(ThreadingHTTPServer):
 def serve(port, tutor, *, host=DEFAULT_HOST, max_batch_size=DEFAULT_BATCH_SIZE,
           batch_wait=DEFAULT_BATCH_WAIT_SECONDS):
     with TutorServer(port, tutor, host=host, max_batch_size=max_batch_size, batch_wait=batch_wait) as server:
+        effective_size = server.batcher.max_batch_size
+        if effective_size != max_batch_size:
+            print(f"The selected backend handles one prompt at a time. "
+                  f"Requested batch size {max_batch_size} reduced to {effective_size}.", flush=True)
         print(f"Shared tutor ready on {host}:{server.server_port} "
-              f"(up to {max_batch_size} prompts per batch). Press Ctrl+C to stop.", flush=True)
+              f"(up to {effective_size} prompts per batch). Press Ctrl+C to stop.", flush=True)
         server.serve_forever()
 
 

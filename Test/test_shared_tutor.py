@@ -3,22 +3,21 @@ from threading import Thread
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from modelloader.model_backend import ModelBackend
 from shared_tutor import TutorHandler, TutorServer
 from Test.benchmark import run_batch
 
 
 class FakeTutor:
-    model = (None, None)
-
     def load(self):
-        pass
+        return ModelBackend(fake_generate)
 
     def respond(self, question, history, on_text, *, generate, metrics=None):
         reply = generate(question, max_new_tokens=1, on_text=on_text, metrics=metrics)
         return reply, []
 
 
-def fake_generate(prompts, _tokenizer, _model, *, max_new_tokens, callbacks):
+def fake_generate(prompts, *, max_new_tokens, callbacks):
     return [
         (prompt, {"output_tokens": 1, "generation_seconds": 0.01, "batch_size": len(prompts)})
         for prompt in prompts
@@ -28,7 +27,7 @@ def fake_generate(prompts, _tokenizer, _model, *, max_new_tokens, callbacks):
 class SharedTutorTests(unittest.TestCase):
     def test_accepts_full_burst(self):
         clients = 64
-        with patch("batching.generate_batch", fake_generate), patch.object(TutorHandler, "log_message"):
+        with patch.object(TutorHandler, "log_message"):
             with TutorServer(0, FakeTutor(), max_batch_size=clients, batch_wait=3) as server:
                 self.assertGreaterEqual(server.request_queue_size, clients)
                 worker = Thread(target=server.serve_forever)
