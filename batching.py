@@ -5,9 +5,6 @@ from dataclasses import dataclass, field
 from queue import SimpleQueue
 from threading import Condition, Thread
 
-from gemma import generate_batch
-
-
 DEFAULT_BATCH_SIZE = 4
 DEFAULT_BATCH_WAIT_SECONDS = 0.5
 
@@ -24,18 +21,17 @@ class GenerationRequest:
 
 
 class BatchGenerator:
-    def __init__(self, tokenizer, model, max_batch_size=DEFAULT_BATCH_SIZE,
+    def __init__(self, generate_batch, max_batch_size=DEFAULT_BATCH_SIZE,
                  batch_wait=DEFAULT_BATCH_WAIT_SECONDS):
         if max_batch_size < 1:
             raise ValueError("Maximum batch size must be positive")
-        self.tokenizer = tokenizer
-        self.model = model
+        self.generate_batch = generate_batch
         self.max_batch_size = max_batch_size
         self.batch_wait = batch_wait
         self.pending = deque()
         self.condition = Condition()
         self.closed = False
-        self.worker = Thread(target=self.run, name="Gemma batch worker", daemon=True)
+        self.worker = Thread(target=self.run, name="Generation batch worker", daemon=True)
         self.worker.start()
 
     def generate(self, prompt, *, max_new_tokens, on_text=None, metrics=None, on_start=None):
@@ -91,8 +87,8 @@ class BatchGenerator:
             for job in batch:
                 job.events.put(("start", None))
             try:
-                results = generate_batch(
-                    [job.prompt for job in batch], self.tokenizer, self.model,
+                results = self.generate_batch(
+                    [job.prompt for job in batch],
                     max_new_tokens=batch[0].max_new_tokens,
                     callbacks=[job.send_text if job.stream else None for job in batch],
                 )

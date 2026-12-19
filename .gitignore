@@ -1,5 +1,6 @@
 # Local models and documents
 /Model/
+/modelloader/Model/
 /[Dd]ocs/
 
 # Generated document index and SQLite sidecars
