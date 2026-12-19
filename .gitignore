@@ -1,0 +1,17 @@
+# Local models and documents
+/Model/
+/[Dd]ocs/
+
+# Generated document index and SQLite sidecars
+/passages.sqlite3
+/passages.sqlite3-*
+
+# Python environments and caches
+/.venv/
+/.venv-rocm/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Leftover temporary test data
+/tmprl6_s2l8/
